@@ -4,63 +4,82 @@
 #include <unistd.h>
 #include <arpa/inet.h>
 #include <sys/socket.h>
+#include <sys/select.h>
+#include <sys/time.h>
 
-void error_handling(char* message);
 
-int main(int argc, char* argv[])
+void error_handling(char *message);
+
+int main(int argc, char *argv[])
 {
-	int sock;
-	struct sockaddr_in serv_addr;
-	char message[80] = "this is client";
-	int str_len;
+    int sock;
+    struct sockaddr_in serv_addr;
+    char message[100];
+    int str_len, fd_num, fd_max;
+    fd_set reads, cpy_reads;
+    struct timeval timeout;
 
-	if(argc!=3) {
-		printf("Usage: %s <IP> <port>\n", argv[0]);
-		exit(1);
-	}
+    if (argc != 3) {
+        printf("Usage: %s <IP> <port>\n", argv[0]);
+        exit(1);
+    }
 
-	sock = socket(PF_INET, SOCK_STREAM, 0);
-	if (sock == -1)
-			error_handling("socket() error");
+    sock = socket(PF_INET, SOCK_STREAM, 0);
+    if (sock == -1)
+        error_handling("socket() error");
 
-	memset(&serv_addr, 0, sizeof(serv_addr));
-	serv_addr.sin_family=AF_INET;
-	serv_addr.sin_addr.s_addr = inet_addr(argv[1]);
-	serv_addr.sin_port = htons(atoi(argv[2]));
+    memset(&serv_addr, 0, sizeof(serv_addr));
+    serv_addr.sin_family = AF_INET;
+    serv_addr.sin_addr.s_addr = inet_addr(argv[1]);
+    serv_addr.sin_port = htons(atoi(argv[2]));
 
-	if(connect(sock, (struct sockaddr*) &serv_addr, sizeof(serv_addr))==1)
-			error_handling("connect() error!");
+    if (connect(sock, (struct sockaddr *) &serv_addr, sizeof(serv_addr)) == -1)
+        error_handling("connect() error!");
 
-//	str_len = read(sock, message, sizeof(message) - 1);
-//	str_len = read(sock, message, sizeof(message));
+    printf("Connected to server.\n");
 
-	fputs("문자열을 입력하세요!: ", stdout);
-	do {
+    FD_ZERO(&reads);
+    FD_SET(0, &reads);      
+    FD_SET(sock, &reads); 
 
-		fgets(message, strlen(message), stdin);
-		
-		message[sizeof(message)] = '\0';
+    fd_max = sock;      
 
-		if ((strcmp(message, "quit\n"))==0)
-				break;
+    do {
+        cpy_reads = reads;
+        timeout.tv_sec = 5;
+        timeout.tv_usec = 0;
 
-		str_len = write(sock, message, strlen(message));
-		str_len = read(sock, message, strlen(message));
+        fd_num = select(fd_max + 1, &cpy_reads, NULL, NULL, &timeout);
 
-		
-		if(str_len == -1)
-				error_handling("read() error!");
+        if (fd_num == -1)
+            error_handling("select() error");
 
-		printf("Message from server: %s(%d) \n", message, str_len);
-	
-	} while(1);
+        if (FD_ISSET(0, &cpy_reads)) {
+            if (fgets(message, sizeof(message), stdin) != NULL) {
+                if (strcmp(message, "quit\n") == 0 || strcmp(message, "quit\r\n") == 0) {
+                    break;
+                }
+				write(sock, message, strlen(message));
+            }
+        }
 
-	close(sock);
-	return 0;
+        if (FD_ISSET(sock, &cpy_reads)) {
+            str_len = read(sock, message, sizeof(message) - 1);
+            if (str_len <= 0) { 
+                printf("Server disconnected.\n");
+                break;
+            }
+            message[str_len] = '\0';
+            printf("[server]: %s", message);
+        }
+    }while(1);
+
+    close(sock);
+    return 0;
 }
 
-void error_handling(char* message) {
-		fputs(message, stderr);
-		fputc('\n', stderr);
-		exit(1);
+void error_handling(char *message) {
+    fputs(message, stderr);
+    fputc('\n', stderr);
+    exit(1);
 }
