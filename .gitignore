@@ -1,0 +1,31 @@
+# 빌드 결과물
+*.o
+*.a
+*.so
+*.so.*
+a.out
+core
+core.*
+
+# 에디터 임시 파일
+*.swp
+*.swo
+*~
+
+# 실행 파일 (Makefile 타겟)
+01_gcc/hello
+01_gcc/hello_arm
+01_gcc/copy
+01_gcc/fcopy
+02_gdb/bugprg
+02_gdb/like
+03_make/hi
+04_library/*/hi
+05_process/fork_exec
+05_process/env_arg
+06_ipc/*
+!06_ipc/*.c
+07_tcpip/**/hello_server
+07_tcpip/**/hello_client
+07_tcpip/**/file_server
+07_tcpip/**/file_client
